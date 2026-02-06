@@ -285,7 +285,6 @@
             box-shadow: 0 8px 30px var(--shadow);
             position: relative;
             transition: all 0.3s ease;
-            cursor: pointer;
         }
 
         .character-card:hover {
@@ -672,6 +671,17 @@
             color: #1b5e20;
             text-align: center;
         }
+
+        .info {
+            background: rgba(33, 150, 243, 0.2);
+            border: 2px solid #1976d2;
+            border-radius: 6px;
+            padding: 1rem;
+            margin: 1rem 0;
+            color: #0d47a1;
+            text-align: center;
+            font-size: 0.9rem;
+        }
     </style>
 </head>
 <body>
@@ -721,10 +731,11 @@
             const [isRegister, setIsRegister] = useState(false);
             const [error, setError] = useState('');
             const [success, setSuccess] = useState('');
+            const [info, setInfo] = useState('');
             const [loading, setLoading] = useState(false);
 
             // Form states
-            const [authForm, setAuthForm] = useState({ username: '', password: '' });
+            const [authForm, setAuthForm] = useState({ email: '', password: '' });
             const [charForm, setCharForm] = useState({
                 name: '',
                 class: 'barbarian',
@@ -732,19 +743,38 @@
             });
             const [newEquipment, setNewEquipment] = useState('');
 
+            // Check session on mount
+            useEffect(() => {
+                checkUser();
+            }, []);
+
             useEffect(() => {
                 if (user) {
                     loadCharacters();
                 }
             }, [user]);
 
+            const checkUser = async () => {
+                try {
+                    const { data: { session } } = await supabase.auth.getSession();
+                    if (session) {
+                        setUser(session.user);
+                        setShowAuthModal(false);
+                    }
+                } catch (err) {
+                    console.error('Error checking session:', err);
+                }
+            };
+
             const loadCharacters = async () => {
+                if (!user) return;
+                
                 setLoading(true);
                 try {
                     const { data, error } = await supabase
                         .from('characters')
                         .select('*')
-                        .eq('username', user)
+                        .eq('user_id', user.id)
                         .order('created_at', { ascending: false });
 
                     if (error) throw error;
@@ -760,23 +790,56 @@
                 e.preventDefault();
                 setError('');
                 setSuccess('');
+                setInfo('');
                 setLoading(true);
 
                 try {
                     if (isRegister) {
-                        // Semplice registrazione (solo username)
-                        setSuccess('Account creato! Effettua il login.');
-                        setIsRegister(false);
-                        setAuthForm({ ...authForm, password: '' });
+                        // Registrazione
+                        const { data, error } = await supabase.auth.signUp({
+                            email: authForm.email,
+                            password: authForm.password,
+                        });
+
+                        if (error) throw error;
+
+                        if (data.user && data.user.identities && data.user.identities.length === 0) {
+                            setError('Email già registrata. Prova ad accedere.');
+                        } else {
+                            setSuccess('✅ Registrazione completata! Ora puoi accedere.');
+                            setInfo('Se hai abilitato la conferma email, controlla la tua casella di posta.');
+                            setIsRegister(false);
+                            setAuthForm({ email: authForm.email, password: '' });
+                        }
                     } else {
                         // Login
-                        setUser(authForm.username);
+                        const { data, error } = await supabase.auth.signInWithPassword({
+                            email: authForm.email,
+                            password: authForm.password,
+                        });
+
+                        if (error) throw error;
+
+                        setUser(data.user);
                         setShowAuthModal(false);
+                        setSuccess('Benvenuto, ' + data.user.email + '!');
                     }
                 } catch (err) {
-                    setError(err.message);
+                    setError(err.message || 'Errore durante l\'autenticazione');
                 } finally {
                     setLoading(false);
+                }
+            };
+
+            const handleLogout = async () => {
+                try {
+                    await supabase.auth.signOut();
+                    setUser(null);
+                    setCharacters([]);
+                    setShowAuthModal(true);
+                    setSuccess('Logout effettuato');
+                } catch (err) {
+                    setError('Errore durante il logout: ' + err.message);
                 }
             };
 
@@ -788,7 +851,7 @@
                 try {
                     const heroClass = HERO_CLASSES[charForm.class];
                     const newChar = {
-                        username: user,
+                        user_id: user.id,
                         name: charForm.name,
                         class: charForm.class,
                         body_points: heroClass.baseStats.bodyPoints,
@@ -812,7 +875,7 @@
                     await loadCharacters();
                     setShowCharModal(false);
                     setCharForm({ name: '', class: 'barbarian', equipment: [] });
-                    setSuccess('Personaggio creato con successo!');
+                    setSuccess('Personaggio creato con successo! ⚔️');
                 } catch (err) {
                     setError('Errore nella creazione: ' + err.message);
                 } finally {
@@ -920,20 +983,22 @@
                         </div>
                         <div className="auth-container">
                             <h2 style={{textAlign: 'center', color: 'var(--deep-brown)', marginBottom: '2rem', fontFamily: 'MedievalSharp, serif'}}>
-                                {isRegister ? 'Registrati' : 'Accedi'}
+                                {isRegister ? 'Registrazione' : 'Accedi'}
                             </h2>
                             {error && <div className="error">{error}</div>}
                             {success && <div className="success">{success}</div>}
+                            {info && <div className="info">{info}</div>}
                             <form onSubmit={handleAuth}>
                                 <div className="form-group">
-                                    <label className="form-label">Username</label>
+                                    <label className="form-label">Email</label>
                                     <input
                                         className="form-input"
-                                        type="text"
-                                        value={authForm.username}
-                                        onChange={(e) => setAuthForm({...authForm, username: e.target.value})}
+                                        type="email"
+                                        value={authForm.email}
+                                        onChange={(e) => setAuthForm({...authForm, email: e.target.value})}
                                         required
                                         disabled={loading}
+                                        placeholder="tuo@email.com"
                                     />
                                 </div>
                                 <div className="form-group">
@@ -945,6 +1010,8 @@
                                         onChange={(e) => setAuthForm({...authForm, password: e.target.value})}
                                         required
                                         disabled={loading}
+                                        placeholder="Minimo 6 caratteri"
+                                        minLength="6"
                                     />
                                 </div>
                                 <button type="submit" className="btn btn-primary btn-full" disabled={loading}>
@@ -957,10 +1024,11 @@
                                         setIsRegister(!isRegister);
                                         setError('');
                                         setSuccess('');
+                                        setInfo('');
                                     }}
                                     disabled={loading}
                                 >
-                                    {isRegister ? 'Hai già un account? Accedi' : 'Crea un account'}
+                                    {isRegister ? 'Hai già un account? Accedi' : 'Crea un nuovo account'}
                                 </button>
                             </form>
                         </div>
@@ -976,12 +1044,8 @@
                     </div>
 
                     <div className="top-bar">
-                        <div className="user-info">{user}</div>
-                        <button className="btn btn-secondary" onClick={() => {
-                            setUser(null);
-                            setShowAuthModal(true);
-                            setCharacters([]);
-                        }}>
+                        <div className="user-info">{user?.email}</div>
+                        <button className="btn btn-secondary" onClick={handleLogout}>
                             Esci
                         </button>
                     </div>
