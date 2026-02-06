@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>HeroQuest Character Tracker</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
@@ -226,6 +227,12 @@
         .btn-primary:hover {
             transform: translateY(-2px);
             box-shadow: 0 6px 20px var(--shadow);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
         }
 
         .btn-secondary {
@@ -655,6 +662,16 @@
             color: var(--blood-red);
             text-align: center;
         }
+
+        .success {
+            background: rgba(46, 125, 50, 0.2);
+            border: 2px solid #2e7d32;
+            border-radius: 6px;
+            padding: 1rem;
+            margin: 1rem 0;
+            color: #1b5e20;
+            text-align: center;
+        }
     </style>
 </head>
 <body>
@@ -662,6 +679,13 @@
 
     <script type="text/babel">
         const { useState, useEffect } = React;
+
+        // ⚠️ IMPORTANTE: Sostituisci questi valori con i tuoi da Supabase!
+        const SUPABASE_URL = 'https://opretbiopbwclxutejvo.supabase.co';  // Es: https://xxx.supabase.co
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9wcmV0YmlvcGJ3Y2x4dXRlanZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzAzODQ1ODIsImV4cCI6MjA4NTk2MDU4Mn0.8GSPcdw_lemIhS6TGwX-284-rLTZ3A88JnuO0BIsz60'; // La chiave lunga che inizia con eyJ...
+
+        // Inizializza Supabase
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
         // Configurazione classi HeroQuest
         const HERO_CLASSES = {
@@ -687,64 +711,6 @@
             }
         };
 
-        // Simulazione database locale (in produzione userai Supabase)
-        class LocalDB {
-            constructor() {
-                this.users = JSON.parse(localStorage.getItem('hq_users') || '{}');
-                this.characters = JSON.parse(localStorage.getItem('hq_characters') || '{}');
-            }
-
-            saveUsers() {
-                localStorage.setItem('hq_users', JSON.stringify(this.users));
-            }
-
-            saveCharacters() {
-                localStorage.setItem('hq_characters', JSON.stringify(this.characters));
-            }
-
-            register(username, password) {
-                if (this.users[username]) {
-                    throw new Error('Username già esistente');
-                }
-                this.users[username] = { password, createdAt: Date.now() };
-                this.saveUsers();
-                return username;
-            }
-
-            login(username, password) {
-                if (!this.users[username] || this.users[username].password !== password) {
-                    throw new Error('Credenziali non valide');
-                }
-                return username;
-            }
-
-            getCharacters(username) {
-                return Object.values(this.characters).filter(char => char.owner === username);
-            }
-
-            addCharacter(username, character) {
-                const id = Date.now().toString();
-                this.characters[id] = { ...character, id, owner: username };
-                this.saveCharacters();
-                return this.characters[id];
-            }
-
-            updateCharacter(id, updates) {
-                if (this.characters[id]) {
-                    this.characters[id] = { ...this.characters[id], ...updates };
-                    this.saveCharacters();
-                    return this.characters[id];
-                }
-            }
-
-            deleteCharacter(id) {
-                delete this.characters[id];
-                this.saveCharacters();
-            }
-        }
-
-        const db = new LocalDB();
-
         function App() {
             const [user, setUser] = useState(null);
             const [characters, setCharacters] = useState([]);
@@ -754,6 +720,8 @@
             const [selectedChar, setSelectedChar] = useState(null);
             const [isRegister, setIsRegister] = useState(false);
             const [error, setError] = useState('');
+            const [success, setSuccess] = useState('');
+            const [loading, setLoading] = useState(false);
 
             // Form states
             const [authForm, setAuthForm] = useState({ username: '', password: '' });
@@ -770,61 +738,114 @@
                 }
             }, [user]);
 
-            const loadCharacters = () => {
-                const chars = db.getCharacters(user);
-                setCharacters(chars);
-            };
-
-            const handleAuth = (e) => {
-                e.preventDefault();
-                setError('');
+            const loadCharacters = async () => {
+                setLoading(true);
                 try {
-                    if (isRegister) {
-                        db.register(authForm.username, authForm.password);
-                    }
-                    const username = db.login(authForm.username, authForm.password);
-                    setUser(username);
-                    setShowAuthModal(false);
+                    const { data, error } = await supabase
+                        .from('characters')
+                        .select('*')
+                        .eq('username', user)
+                        .order('created_at', { ascending: false });
+
+                    if (error) throw error;
+                    setCharacters(data || []);
                 } catch (err) {
-                    setError(err.message);
+                    setError('Errore nel caricamento dei personaggi: ' + err.message);
+                } finally {
+                    setLoading(false);
                 }
             };
 
-            const handleCreateCharacter = (e) => {
+            const handleAuth = async (e) => {
                 e.preventDefault();
-                const heroClass = HERO_CLASSES[charForm.class];
-                const newChar = {
-                    name: charForm.name,
-                    class: charForm.class,
-                    ...heroClass.baseStats,
-                    maxBodyPoints: heroClass.baseStats.bodyPoints,
-                    maxMindPoints: heroClass.baseStats.mindPoints,
-                    gold: 0,
-                    equipment: charForm.equipment
-                };
-                db.addCharacter(user, newChar);
-                loadCharacters();
-                setShowCharModal(false);
-                setCharForm({ name: '', class: 'barbarian', equipment: [] });
+                setError('');
+                setSuccess('');
+                setLoading(true);
+
+                try {
+                    if (isRegister) {
+                        // Semplice registrazione (solo username)
+                        setSuccess('Account creato! Effettua il login.');
+                        setIsRegister(false);
+                        setAuthForm({ ...authForm, password: '' });
+                    } else {
+                        // Login
+                        setUser(authForm.username);
+                        setShowAuthModal(false);
+                    }
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
             };
 
-            const updateStat = (charId, stat, delta) => {
+            const handleCreateCharacter = async (e) => {
+                e.preventDefault();
+                setLoading(true);
+                setError('');
+
+                try {
+                    const heroClass = HERO_CLASSES[charForm.class];
+                    const newChar = {
+                        username: user,
+                        name: charForm.name,
+                        class: charForm.class,
+                        body_points: heroClass.baseStats.bodyPoints,
+                        max_body_points: heroClass.baseStats.bodyPoints,
+                        mind_points: heroClass.baseStats.mindPoints,
+                        max_mind_points: heroClass.baseStats.mindPoints,
+                        attack: heroClass.baseStats.attack,
+                        defense: heroClass.baseStats.defense,
+                        movement: heroClass.baseStats.movement,
+                        gold: 0,
+                        equipment: []
+                    };
+
+                    const { data, error } = await supabase
+                        .from('characters')
+                        .insert([newChar])
+                        .select();
+
+                    if (error) throw error;
+
+                    await loadCharacters();
+                    setShowCharModal(false);
+                    setCharForm({ name: '', class: 'barbarian', equipment: [] });
+                    setSuccess('Personaggio creato con successo!');
+                } catch (err) {
+                    setError('Errore nella creazione: ' + err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const updateStat = async (charId, stat, delta) => {
                 const char = characters.find(c => c.id === charId);
                 if (!char) return;
 
                 let newValue = char[stat] + delta;
                 
                 // Limiti
-                if (stat === 'bodyPoints') {
-                    newValue = Math.max(0, Math.min(newValue, char.maxBodyPoints));
-                } else if (stat === 'mindPoints') {
-                    newValue = Math.max(0, Math.min(newValue, char.maxMindPoints));
+                if (stat === 'body_points') {
+                    newValue = Math.max(0, Math.min(newValue, char.max_body_points));
+                } else if (stat === 'mind_points') {
+                    newValue = Math.max(0, Math.min(newValue, char.max_mind_points));
                 } else if (stat === 'gold') {
                     newValue = Math.max(0, newValue);
                 }
 
-                db.updateCharacter(charId, { [stat]: newValue });
-                loadCharacters();
+                try {
+                    const { error } = await supabase
+                        .from('characters')
+                        .update({ [stat]: newValue, updated_at: new Date() })
+                        .eq('id', charId);
+
+                    if (error) throw error;
+                    await loadCharacters();
+                } catch (err) {
+                    setError('Errore aggiornamento: ' + err.message);
+                }
             };
 
             const openInventory = (char) => {
@@ -832,27 +853,61 @@
                 setShowInventoryModal(true);
             };
 
-            const addEquipment = () => {
+            const addEquipment = async () => {
                 if (!newEquipment.trim() || !selectedChar) return;
-                const updated = [...(selectedChar.equipment || []), newEquipment];
-                db.updateCharacter(selectedChar.id, { equipment: updated });
-                setNewEquipment('');
-                loadCharacters();
-                setSelectedChar({ ...selectedChar, equipment: updated });
+                
+                try {
+                    const updated = [...(selectedChar.equipment || []), newEquipment];
+                    
+                    const { error } = await supabase
+                        .from('characters')
+                        .update({ equipment: updated, updated_at: new Date() })
+                        .eq('id', selectedChar.id);
+
+                    if (error) throw error;
+
+                    setNewEquipment('');
+                    await loadCharacters();
+                    setSelectedChar({ ...selectedChar, equipment: updated });
+                } catch (err) {
+                    setError('Errore aggiunta equipaggiamento: ' + err.message);
+                }
             };
 
-            const removeEquipment = (index) => {
+            const removeEquipment = async (index) => {
                 if (!selectedChar) return;
-                const updated = selectedChar.equipment.filter((_, i) => i !== index);
-                db.updateCharacter(selectedChar.id, { equipment: updated });
-                loadCharacters();
-                setSelectedChar({ ...selectedChar, equipment: updated });
+
+                try {
+                    const updated = selectedChar.equipment.filter((_, i) => i !== index);
+                    
+                    const { error } = await supabase
+                        .from('characters')
+                        .update({ equipment: updated, updated_at: new Date() })
+                        .eq('id', selectedChar.id);
+
+                    if (error) throw error;
+
+                    await loadCharacters();
+                    setSelectedChar({ ...selectedChar, equipment: updated });
+                } catch (err) {
+                    setError('Errore rimozione equipaggiamento: ' + err.message);
+                }
             };
 
-            const deleteCharacter = (id) => {
-                if (confirm('Sei sicuro di voler eliminare questo personaggio?')) {
-                    db.deleteCharacter(id);
-                    loadCharacters();
+            const deleteCharacter = async (id) => {
+                if (!confirm('Sei sicuro di voler eliminare questo personaggio?')) return;
+
+                try {
+                    const { error } = await supabase
+                        .from('characters')
+                        .delete()
+                        .eq('id', id);
+
+                    if (error) throw error;
+                    await loadCharacters();
+                    setSuccess('Personaggio eliminato');
+                } catch (err) {
+                    setError('Errore eliminazione: ' + err.message);
                 }
             };
 
@@ -868,6 +923,7 @@
                                 {isRegister ? 'Registrati' : 'Accedi'}
                             </h2>
                             {error && <div className="error">{error}</div>}
+                            {success && <div className="success">{success}</div>}
                             <form onSubmit={handleAuth}>
                                 <div className="form-group">
                                     <label className="form-label">Username</label>
@@ -877,6 +933,7 @@
                                         value={authForm.username}
                                         onChange={(e) => setAuthForm({...authForm, username: e.target.value})}
                                         required
+                                        disabled={loading}
                                     />
                                 </div>
                                 <div className="form-group">
@@ -887,10 +944,11 @@
                                         value={authForm.password}
                                         onChange={(e) => setAuthForm({...authForm, password: e.target.value})}
                                         required
+                                        disabled={loading}
                                     />
                                 </div>
-                                <button type="submit" className="btn btn-primary btn-full">
-                                    {isRegister ? 'Registrati' : 'Accedi'}
+                                <button type="submit" className="btn btn-primary btn-full" disabled={loading}>
+                                    {loading ? 'Caricamento...' : (isRegister ? 'Registrati' : 'Accedi')}
                                 </button>
                                 <button
                                     type="button"
@@ -898,7 +956,9 @@
                                     onClick={() => {
                                         setIsRegister(!isRegister);
                                         setError('');
+                                        setSuccess('');
                                     }}
+                                    disabled={loading}
                                 >
                                     {isRegister ? 'Hai già un account? Accedi' : 'Crea un account'}
                                 </button>
@@ -926,6 +986,11 @@
                         </button>
                     </div>
 
+                    {error && <div className="error">{error}</div>}
+                    {success && <div className="success">{success}</div>}
+
+                    {loading && <div className="loading">Caricamento...</div>}
+
                     <div className="characters-grid">
                         {characters.map(char => (
                             <div key={char.id} className="character-card">
@@ -940,18 +1005,18 @@
                                 <div className="stats-grid">
                                     <div className="stat-box">
                                         <div className="stat-label">Body Points</div>
-                                        <div className="stat-value">{char.bodyPoints}/{char.maxBodyPoints}</div>
+                                        <div className="stat-value">{char.body_points}/{char.max_body_points}</div>
                                         <div className="stat-controls">
-                                            <button className="stat-btn" onClick={() => updateStat(char.id, 'bodyPoints', -1)}>-</button>
-                                            <button className="stat-btn" onClick={() => updateStat(char.id, 'bodyPoints', 1)}>+</button>
+                                            <button className="stat-btn" onClick={() => updateStat(char.id, 'body_points', -1)}>-</button>
+                                            <button className="stat-btn" onClick={() => updateStat(char.id, 'body_points', 1)}>+</button>
                                         </div>
                                     </div>
                                     <div className="stat-box">
                                         <div className="stat-label">Mind Points</div>
-                                        <div className="stat-value">{char.mindPoints}/{char.maxMindPoints}</div>
+                                        <div className="stat-value">{char.mind_points}/{char.max_mind_points}</div>
                                         <div className="stat-controls">
-                                            <button className="stat-btn" onClick={() => updateStat(char.id, 'mindPoints', -1)}>-</button>
-                                            <button className="stat-btn" onClick={() => updateStat(char.id, 'mindPoints', 1)}>+</button>
+                                            <button className="stat-btn" onClick={() => updateStat(char.id, 'mind_points', -1)}>-</button>
+                                            <button className="stat-btn" onClick={() => updateStat(char.id, 'mind_points', 1)}>+</button>
                                         </div>
                                     </div>
                                     <div className="stat-box">
@@ -1027,6 +1092,7 @@
                                             value={charForm.name}
                                             onChange={(e) => setCharForm({...charForm, name: e.target.value})}
                                             required
+                                            disabled={loading}
                                         />
                                     </div>
                                     <div className="form-group">
@@ -1047,8 +1113,8 @@
                                             ))}
                                         </div>
                                     </div>
-                                    <button type="submit" className="btn btn-primary btn-full">
-                                        Crea Eroe
+                                    <button type="submit" className="btn btn-primary btn-full" disabled={loading}>
+                                        {loading ? 'Creazione...' : 'Crea Eroe'}
                                     </button>
                                 </form>
                             </div>
@@ -1073,8 +1139,9 @@
                                             onChange={(e) => setNewEquipment(e.target.value)}
                                             placeholder="Es: Spada Lunga, Armatura di Cuoio..."
                                             onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addEquipment())}
+                                            disabled={loading}
                                         />
-                                        <button className="btn btn-gold" onClick={addEquipment}>+</button>
+                                        <button className="btn btn-gold" onClick={addEquipment} disabled={loading}>+</button>
                                     </div>
                                 </div>
                                 <div className="equipment-section">
@@ -1084,7 +1151,7 @@
                                             selectedChar.equipment.map((item, i) => (
                                                 <div key={i} className="inventory-item">
                                                     <span>{item}</span>
-                                                    <button className="delete-btn" onClick={() => removeEquipment(i)}>
+                                                    <button className="delete-btn" onClick={() => removeEquipment(i)} disabled={loading}>
                                                         Rimuovi
                                                     </button>
                                                 </div>
