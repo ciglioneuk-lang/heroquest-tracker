@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HeroQuest Character Tracker</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Cinzel+Decorative:wght@700;900&family=MedievalSharp&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --parchment: #f4e8d0;
+            --dark-parchment: #d4c4a8;
+            --deep-brown: #3d2817;
+            --rich-brown: #5c3d2e;
+            --burgundy: #8b2635;
+            --gold: #d4af37;
+            --dark-gold: #b8941f;
+            --blood-red: #a41f1f;
+            --stone-gray: #6b6b6b;
+            --shadow: rgba(0, 0, 0, 0.5);
+        }
+
+        body {
+            font-family: 'Cinzel', serif;
+            background: linear-gradient(135deg, var(--deep-brown) 0%, #1a0f0a 100%);
+            color: var(--parchment);
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: 
+                radial-gradient(circle at 20% 50%, rgba(212, 175, 55, 0.03) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(139, 38, 53, 0.05) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .app-container {
+            position: relative;
+            z-index: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 3rem;
+            position: relative;
+        }
+
+        .header::before,
+        .header::after {
+            content: '⚔';
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 2rem;
+            color: var(--gold);
+            opacity: 0.6;
+        }
+
+        .header::before {
+            left: 10%;
+        }
+
+        .header::after {
+            right: 10%;
+            transform: translateY(-50%) scaleX(-1);
+        }
+
+        .title {
+            font-family: 'Cinzel Decorative', serif;
+            font-size: 3.5rem;
+            font-weight: 900;
+            color: var(--gold);
+            text-shadow: 
+                3px 3px 0 var(--burgundy),
+                6px 6px 20px var(--shadow);
+            letter-spacing: 0.1em;
+            margin-bottom: 0.5rem;
+            animation: fadeInScale 0.8s ease-out;
+        }
+
+        .subtitle {
+            font-size: 1.2rem;
+            color: var(--dark-parchment);
+            letter-spacing: 0.3em;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+
+        @keyframes fadeInScale {
+            from {
+                opacity: 0;
+                transform: scale(0.9);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .auth-container {
+            max-width: 500px;
+            margin: 4rem auto;
+            background: linear-gradient(135deg, var(--parchment) 0%, var(--dark-parchment) 100%);
+            border: 4px solid var(--rich-brown);
+            border-radius: 8px;
+            padding: 3rem;
+            box-shadow: 
+                0 10px 40px var(--shadow),
+                inset 0 0 50px rgba(92, 61, 46, 0.1);
+            position: relative;
+            animation: slideIn 0.6s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .auth-container::before {
+            content: '🛡';
+            position: absolute;
+            top: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 3rem;
+            filter: drop-shadow(0 4px 8px var(--shadow));
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: var(--deep-brown);
+            font-size: 0.95rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 2px solid var(--rich-brown);
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.9);
+            color: var(--deep-brown);
+            font-family: 'Cinzel', serif;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--gold);
+            box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.2);
+        }
+
+        .btn {
+            padding: 0.9rem 2rem;
+            border: none;
+            border-radius: 4px;
+            font-family: 'Cinzel', serif;
+            font-weight: 700;
+            font-size: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px var(--shadow);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .btn:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--burgundy) 0%, var(--blood-red) 100%);
+            color: var(--parchment);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px var(--shadow);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, var(--rich-brown) 0%, var(--deep-brown) 100%);
+            color: var(--gold);
+        }
+
+        .btn-secondary:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn-gold {
+            background: linear-gradient(135deg, var(--gold) 0%, var(--dark-gold) 100%);
+            color: var(--deep-brown);
+        }
+
+        .btn-full {
+            width: 100%;
+            margin-top: 1rem;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .characters-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 2rem;
+            margin-top: 2rem;
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        .character-card {
+            background: linear-gradient(135deg, var(--parchment) 0%, var(--dark-parchment) 100%);
+            border: 4px solid var(--rich-brown);
+            border-radius: 8px;
+            padding: 1.5rem;
+            box-shadow: 0 8px 30px var(--shadow);
+            position: relative;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .character-card:hover {
+            transform: translateY(-5px) rotate(-1deg);
+            box-shadow: 0 12px 40px var(--shadow);
+        }
+
+        .character-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 8px;
+            background: linear-gradient(90deg, var(--burgundy), var(--gold), var(--burgundy));
+            border-radius: 4px 4px 0 0;
+        }
+
+        .character-header {
+            text-align: center;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 2px solid var(--rich-brown);
+        }
+
+        .character-name {
+            font-family: 'MedievalSharp', serif;
+            font-size: 1.8rem;
+            color: var(--deep-brown);
+            margin-bottom: 0.3rem;
+        }
+
+        .character-class {
+            font-size: 0.9rem;
+            color: var(--burgundy);
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            font-weight: 600;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .stat-box {
+            background: rgba(255, 255, 255, 0.6);
+            border: 2px solid var(--rich-brown);
+            border-radius: 6px;
+            padding: 1rem;
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--stone-gray);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--deep-brown);
+            font-family: 'Cinzel Decorative', serif;
+        }
+
+        .stat-controls {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+
+        .stat-btn {
+            width: 32px;
+            height: 32px;
+            border: none;
+            border-radius: 4px;
+            background: var(--burgundy);
+            color: var(--parchment);
+            font-size: 1.2rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 8px var(--shadow);
+        }
+
+        .stat-btn:hover {
+            transform: scale(1.1);
+            background: var(--blood-red);
+        }
+
+        .stat-btn:active {
+            transform: scale(0.95);
+        }
+
+        .gold-section {
+            background: linear-gradient(135deg, rgba(212, 175, 55, 0.2), rgba(184, 148, 31, 0.2));
+            border: 2px solid var(--gold);
+            border-radius: 6px;
+            padding: 1rem;
+            text-align: center;
+            margin-bottom: 1rem;
+        }
+
+        .gold-value {
+            font-size: 2.5rem;
+            color: var(--gold);
+            font-weight: 700;
+            font-family: 'Cinzel Decorative', serif;
+            text-shadow: 2px 2px 4px var(--shadow);
+        }
+
+        .gold-value::before {
+            content: '⚜ ';
+        }
+
+        .gold-value::after {
+            content: ' ⚜';
+        }
+
+        .equipment-section {
+            margin-top: 1.5rem;
+        }
+
+        .section-title {
+            font-size: 1rem;
+            color: var(--deep-brown);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 0.75rem;
+            font-weight: 700;
+            border-bottom: 2px solid var(--rich-brown);
+            padding-bottom: 0.5rem;
+        }
+
+        .equipment-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .equipment-item {
+            background: rgba(92, 61, 46, 0.1);
+            border: 1px solid var(--rich-brown);
+            border-radius: 4px;
+            padding: 0.4rem 0.8rem;
+            font-size: 0.85rem;
+            color: var(--deep-brown);
+        }
+
+        .add-character-card {
+            background: linear-gradient(135deg, rgba(212, 175, 55, 0.1), rgba(184, 148, 31, 0.1));
+            border: 4px dashed var(--gold);
+            border-radius: 8px;
+            padding: 3rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-height: 400px;
+        }
+
+        .add-character-card:hover {
+            background: linear-gradient(135deg, rgba(212, 175, 55, 0.2), rgba(184, 148, 31, 0.2));
+            transform: scale(1.02);
+        }
+
+        .add-icon {
+            font-size: 4rem;
+            color: var(--gold);
+            margin-bottom: 1rem;
+        }
+
+        .add-text {
+            font-size: 1.2rem;
+            color: var(--gold);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            font-weight: 600;
+        }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .modal-content {
+            background: linear-gradient(135deg, var(--parchment) 0%, var(--dark-parchment) 100%);
+            border: 4px solid var(--rich-brown);
+            border-radius: 8px;
+            padding: 2rem;
+            max-width: 600px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px var(--shadow);
+            position: relative;
+            animation: slideIn 0.4s ease-out;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 2px solid var(--rich-brown);
+        }
+
+        .modal-title {
+            font-family: 'Cinzel Decorative', serif;
+            font-size: 1.8rem;
+            color: var(--deep-brown);
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 2rem;
+            color: var(--burgundy);
+            cursor: pointer;
+            line-height: 1;
+            transition: transform 0.2s ease;
+        }
+
+        .close-btn:hover {
+            transform: rotate(90deg);
+        }
+
+        .class-selector {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .class-option {
+            background: rgba(255, 255, 255, 0.6);
+            border: 3px solid var(--rich-brown);
+            border-radius: 6px;
+            padding: 1rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .class-option:hover {
+            border-color: var(--gold);
+            transform: translateY(-3px);
+            box-shadow: 0 6px 20px var(--shadow);
+        }
+
+        .class-option.selected {
+            border-color: var(--burgundy);
+            background: rgba(139, 38, 53, 0.2);
+        }
+
+        .class-icon {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .class-name {
+            font-weight: 700;
+            color: var(--deep-brown);
+            font-size: 1.1rem;
+        }
+
+        .inventory-modal .equipment-list {
+            flex-direction: column;
+        }
+
+        .inventory-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.6);
+            border: 2px solid var(--rich-brown);
+            border-radius: 6px;
+            padding: 0.8rem;
+        }
+
+        .delete-btn {
+            background: var(--blood-red);
+            color: var(--parchment);
+            border: none;
+            padding: 0.4rem 0.8rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: 'Cinzel', serif;
+            font-size: 0.8rem;
+            transition: all 0.2s ease;
+        }
+
+        .delete-btn:hover {
+            background: #8b1515;
+            transform: scale(1.05);
+        }
+
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            padding: 1rem 2rem;
+            background: rgba(92, 61, 46, 0.3);
+            border-radius: 8px;
+            border: 2px solid var(--rich-brown);
+        }
+
+        .user-info {
+            font-size: 1.1rem;
+            color: var(--gold);
+            font-weight: 600;
+        }
+
+        .user-info::before {
+            content: '👤 ';
+        }
+
+        @media (max-width: 768px) {
+            .title {
+                font-size: 2.5rem;
+            }
+
+            .characters-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .class-selector {
+                grid-template-columns: 1fr;
+            }
+
+            .btn-group {
+                flex-direction: column;
+            }
+
+            .header::before,
+            .header::after {
+                display: none;
+            }
+        }
+
+        .loading {
+            text-align: center;
+            padding: 3rem;
+            font-size: 1.5rem;
+            color: var(--gold);
+        }
+
+        .error {
+            background: rgba(164, 31, 31, 0.2);
+            border: 2px solid var(--blood-red);
+            border-radius: 6px;
+            padding: 1rem;
+            margin: 1rem 0;
+            color: var(--blood-red);
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Configurazione classi HeroQuest
+        const HERO_CLASSES = {
+            barbarian: {
+                name: 'Barbarian',
+                icon: '⚔️',
+                baseStats: { bodyPoints: 8, mindPoints: 2, attack: 3, defense: 2, movement: 8 }
+            },
+            dwarf: {
+                name: 'Dwarf',
+                icon: '🪓',
+                baseStats: { bodyPoints: 7, mindPoints: 3, attack: 2, defense: 3, movement: 7 }
+            },
+            elf: {
+                name: 'Elf',
+                icon: '🏹',
+                baseStats: { bodyPoints: 6, mindPoints: 4, attack: 2, defense: 2, movement: 8 }
+            },
+            wizard: {
+                name: 'Wizard',
+                icon: '🔮',
+                baseStats: { bodyPoints: 4, mindPoints: 6, attack: 1, defense: 2, movement: 7 }
+            }
+        };
+
+        // Simulazione database locale (in produzione userai Supabase)
+        class LocalDB {
+            constructor() {
+                this.users = JSON.parse(localStorage.getItem('hq_users') || '{}');
+                this.characters = JSON.parse(localStorage.getItem('hq_characters') || '{}');
+            }
+
+            saveUsers() {
+                localStorage.setItem('hq_users', JSON.stringify(this.users));
+            }
+
+            saveCharacters() {
+                localStorage.setItem('hq_characters', JSON.stringify(this.characters));
+            }
+
+            register(username, password) {
+                if (this.users[username]) {
+                    throw new Error('Username già esistente');
+                }
+                this.users[username] = { password, createdAt: Date.now() };
+                this.saveUsers();
+                return username;
+            }
+
+            login(username, password) {
+                if (!this.users[username] || this.users[username].password !== password) {
+                    throw new Error('Credenziali non valide');
+                }
+                return username;
+            }
+
+            getCharacters(username) {
+                return Object.values(this.characters).filter(char => char.owner === username);
+            }
+
+            addCharacter(username, character) {
+                const id = Date.now().toString();
+                this.characters[id] = { ...character, id, owner: username };
+                this.saveCharacters();
+                return this.characters[id];
+            }
+
+            updateCharacter(id, updates) {
+                if (this.characters[id]) {
+                    this.characters[id] = { ...this.characters[id], ...updates };
+                    this.saveCharacters();
+                    return this.characters[id];
+                }
+            }
+
+            deleteCharacter(id) {
+                delete this.characters[id];
+                this.saveCharacters();
+            }
+        }
+
+        const db = new LocalDB();
+
+        function App() {
+            const [user, setUser] = useState(null);
+            const [characters, setCharacters] = useState([]);
+            const [showAuthModal, setShowAuthModal] = useState(true);
+            const [showCharModal, setShowCharModal] = useState(false);
+            const [showInventoryModal, setShowInventoryModal] = useState(false);
+            const [selectedChar, setSelectedChar] = useState(null);
+            const [isRegister, setIsRegister] = useState(false);
+            const [error, setError] = useState('');
+
+            // Form states
+            const [authForm, setAuthForm] = useState({ username: '', password: '' });
+            const [charForm, setCharForm] = useState({
+                name: '',
+                class: 'barbarian',
+                equipment: []
+            });
+            const [newEquipment, setNewEquipment] = useState('');
+
+            useEffect(() => {
+                if (user) {
+                    loadCharacters();
+                }
+            }, [user]);
+
+            const loadCharacters = () => {
+                const chars = db.getCharacters(user);
+                setCharacters(chars);
+            };
+
+            const handleAuth = (e) => {
+                e.preventDefault();
+                setError('');
+                try {
+                    if (isRegister) {
+                        db.register(authForm.username, authForm.password);
+                    }
+                    const username = db.login(authForm.username, authForm.password);
+                    setUser(username);
+                    setShowAuthModal(false);
+                } catch (err) {
+                    setError(err.message);
+                }
+            };
+
+            const handleCreateCharacter = (e) => {
+                e.preventDefault();
+                const heroClass = HERO_CLASSES[charForm.class];
+                const newChar = {
+                    name: charForm.name,
+                    class: charForm.class,
+                    ...heroClass.baseStats,
+                    maxBodyPoints: heroClass.baseStats.bodyPoints,
+                    maxMindPoints: heroClass.baseStats.mindPoints,
+                    gold: 0,
+                    equipment: charForm.equipment
+                };
+                db.addCharacter(user, newChar);
+                loadCharacters();
+                setShowCharModal(false);
+                setCharForm({ name: '', class: 'barbarian', equipment: [] });
+            };
+
+            const updateStat = (charId, stat, delta) => {
+                const char = characters.find(c => c.id === charId);
+                if (!char) return;
+
+                let newValue = char[stat] + delta;
+                
+                // Limiti
+                if (stat === 'bodyPoints') {
+                    newValue = Math.max(0, Math.min(newValue, char.maxBodyPoints));
+                } else if (stat === 'mindPoints') {
+                    newValue = Math.max(0, Math.min(newValue, char.maxMindPoints));
+                } else if (stat === 'gold') {
+                    newValue = Math.max(0, newValue);
+                }
+
+                db.updateCharacter(charId, { [stat]: newValue });
+                loadCharacters();
+            };
+
+            const openInventory = (char) => {
+                setSelectedChar(char);
+                setShowInventoryModal(true);
+            };
+
+            const addEquipment = () => {
+                if (!newEquipment.trim() || !selectedChar) return;
+                const updated = [...(selectedChar.equipment || []), newEquipment];
+                db.updateCharacter(selectedChar.id, { equipment: updated });
+                setNewEquipment('');
+                loadCharacters();
+                setSelectedChar({ ...selectedChar, equipment: updated });
+            };
+
+            const removeEquipment = (index) => {
+                if (!selectedChar) return;
+                const updated = selectedChar.equipment.filter((_, i) => i !== index);
+                db.updateCharacter(selectedChar.id, { equipment: updated });
+                loadCharacters();
+                setSelectedChar({ ...selectedChar, equipment: updated });
+            };
+
+            const deleteCharacter = (id) => {
+                if (confirm('Sei sicuro di voler eliminare questo personaggio?')) {
+                    db.deleteCharacter(id);
+                    loadCharacters();
+                }
+            };
+
+            if (showAuthModal) {
+                return (
+                    <div className="app-container">
+                        <div className="header">
+                            <h1 className="title">HEROQUEST</h1>
+                            <p className="subtitle">Character Tracker</p>
+                        </div>
+                        <div className="auth-container">
+                            <h2 style={{textAlign: 'center', color: 'var(--deep-brown)', marginBottom: '2rem', fontFamily: 'MedievalSharp, serif'}}>
+                                {isRegister ? 'Registrati' : 'Accedi'}
+                            </h2>
+                            {error && <div className="error">{error}</div>}
+                            <form onSubmit={handleAuth}>
+                                <div className="form-group">
+                                    <label className="form-label">Username</label>
+                                    <input
+                                        className="form-input"
+                                        type="text"
+                                        value={authForm.username}
+                                        onChange={(e) => setAuthForm({...authForm, username: e.target.value})}
+                                        required
+                                    />
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">Password</label>
+                                    <input
+                                        className="form-input"
+                                        type="password"
+                                        value={authForm.password}
+                                        onChange={(e) => setAuthForm({...authForm, password: e.target.value})}
+                                        required
+                                    />
+                                </div>
+                                <button type="submit" className="btn btn-primary btn-full">
+                                    {isRegister ? 'Registrati' : 'Accedi'}
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn-secondary btn-full"
+                                    onClick={() => {
+                                        setIsRegister(!isRegister);
+                                        setError('');
+                                    }}
+                                >
+                                    {isRegister ? 'Hai già un account? Accedi' : 'Crea un account'}
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="app-container">
+                    <div className="header">
+                        <h1 className="title">HEROQUEST</h1>
+                        <p className="subtitle">Character Tracker</p>
+                    </div>
+
+                    <div className="top-bar">
+                        <div className="user-info">{user}</div>
+                        <button className="btn btn-secondary" onClick={() => {
+                            setUser(null);
+                            setShowAuthModal(true);
+                            setCharacters([]);
+                        }}>
+                            Esci
+                        </button>
+                    </div>
+
+                    <div className="characters-grid">
+                        {characters.map(char => (
+                            <div key={char.id} className="character-card">
+                                <div className="character-header">
+                                    <div style={{fontSize: '2.5rem', marginBottom: '0.5rem'}}>
+                                        {HERO_CLASSES[char.class].icon}
+                                    </div>
+                                    <h2 className="character-name">{char.name}</h2>
+                                    <p className="character-class">{HERO_CLASSES[char.class].name}</p>
+                                </div>
+
+                                <div className="stats-grid">
+                                    <div className="stat-box">
+                                        <div className="stat-label">Body Points</div>
+                                        <div className="stat-value">{char.bodyPoints}/{char.maxBodyPoints}</div>
+                                        <div className="stat-controls">
+                                            <button className="stat-btn" onClick={() => updateStat(char.id, 'bodyPoints', -1)}>-</button>
+                                            <button className="stat-btn" onClick={() => updateStat(char.id, 'bodyPoints', 1)}>+</button>
+                                        </div>
+                                    </div>
+                                    <div className="stat-box">
+                                        <div className="stat-label">Mind Points</div>
+                                        <div className="stat-value">{char.mindPoints}/{char.maxMindPoints}</div>
+                                        <div className="stat-controls">
+                                            <button className="stat-btn" onClick={() => updateStat(char.id, 'mindPoints', -1)}>-</button>
+                                            <button className="stat-btn" onClick={() => updateStat(char.id, 'mindPoints', 1)}>+</button>
+                                        </div>
+                                    </div>
+                                    <div className="stat-box">
+                                        <div className="stat-label">Attack</div>
+                                        <div className="stat-value">{char.attack}d</div>
+                                    </div>
+                                    <div className="stat-box">
+                                        <div className="stat-label">Defense</div>
+                                        <div className="stat-value">{char.defense}d</div>
+                                    </div>
+                                </div>
+
+                                <div className="gold-section">
+                                    <div className="stat-label">Gold</div>
+                                    <div className="gold-value">{char.gold}</div>
+                                    <div className="stat-controls">
+                                        <button className="stat-btn" onClick={() => updateStat(char.id, 'gold', -10)}>-10</button>
+                                        <button className="stat-btn" onClick={() => updateStat(char.id, 'gold', -1)}>-1</button>
+                                        <button className="stat-btn" onClick={() => updateStat(char.id, 'gold', 1)}>+1</button>
+                                        <button className="stat-btn" onClick={() => updateStat(char.id, 'gold', 10)}>+10</button>
+                                    </div>
+                                </div>
+
+                                <div className="equipment-section">
+                                    <div className="section-title">Equipment</div>
+                                    <div className="equipment-list">
+                                        {char.equipment && char.equipment.length > 0 ? (
+                                            char.equipment.slice(0, 5).map((item, i) => (
+                                                <div key={i} className="equipment-item">{item}</div>
+                                            ))
+                                        ) : (
+                                            <div style={{color: 'var(--stone-gray)', fontSize: '0.9rem'}}>Nessun equipaggiamento</div>
+                                        )}
+                                    </div>
+                                    {char.equipment && char.equipment.length > 5 && (
+                                        <div style={{marginTop: '0.5rem', fontSize: '0.85rem', color: 'var(--stone-gray)'}}>
+                                            +{char.equipment.length - 5} altri...
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="btn-group">
+                                    <button className="btn btn-gold" style={{flex: 1}} onClick={() => openInventory(char)}>
+                                        Inventario
+                                    </button>
+                                    <button className="btn btn-secondary" onClick={() => deleteCharacter(char.id)}>
+                                        🗑️
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
+
+                        <div className="add-character-card" onClick={() => setShowCharModal(true)}>
+                            <div className="add-icon">⚔️</div>
+                            <div className="add-text">Crea Nuovo Eroe</div>
+                        </div>
+                    </div>
+
+                    {/* Modal Creazione Personaggio */}
+                    {showCharModal && (
+                        <div className="modal" onClick={() => setShowCharModal(false)}>
+                            <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+                                <div className="modal-header">
+                                    <h2 className="modal-title">Crea Nuovo Eroe</h2>
+                                    <button className="close-btn" onClick={() => setShowCharModal(false)}>×</button>
+                                </div>
+                                <form onSubmit={handleCreateCharacter}>
+                                    <div className="form-group">
+                                        <label className="form-label">Nome dell'Eroe</label>
+                                        <input
+                                            className="form-input"
+                                            type="text"
+                                            value={charForm.name}
+                                            onChange={(e) => setCharForm({...charForm, name: e.target.value})}
+                                            required
+                                        />
+                                    </div>
+                                    <div className="form-group">
+                                        <label className="form-label">Classe</label>
+                                        <div className="class-selector">
+                                            {Object.entries(HERO_CLASSES).map(([key, hero]) => (
+                                                <div
+                                                    key={key}
+                                                    className={`class-option ${charForm.class === key ? 'selected' : ''}`}
+                                                    onClick={() => setCharForm({...charForm, class: key})}
+                                                >
+                                                    <div className="class-icon">{hero.icon}</div>
+                                                    <div className="class-name">{hero.name}</div>
+                                                    <div style={{fontSize: '0.7rem', color: 'var(--stone-gray)', marginTop: '0.5rem'}}>
+                                                        BP: {hero.baseStats.bodyPoints} | MP: {hero.baseStats.mindPoints}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <button type="submit" className="btn btn-primary btn-full">
+                                        Crea Eroe
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Modal Inventario */}
+                    {showInventoryModal && selectedChar && (
+                        <div className="modal" onClick={() => setShowInventoryModal(false)}>
+                            <div className="modal-content inventory-modal" onClick={(e) => e.stopPropagation()}>
+                                <div className="modal-header">
+                                    <h2 className="modal-title">Inventario - {selectedChar.name}</h2>
+                                    <button className="close-btn" onClick={() => setShowInventoryModal(false)}>×</button>
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">Aggiungi Equipaggiamento</label>
+                                    <div style={{display: 'flex', gap: '0.5rem'}}>
+                                        <input
+                                            className="form-input"
+                                            type="text"
+                                            value={newEquipment}
+                                            onChange={(e) => setNewEquipment(e.target.value)}
+                                            placeholder="Es: Spada Lunga, Armatura di Cuoio..."
+                                            onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addEquipment())}
+                                        />
+                                        <button className="btn btn-gold" onClick={addEquipment}>+</button>
+                                    </div>
+                                </div>
+                                <div className="equipment-section">
+                                    <div className="section-title">Equipaggiamento Attuale</div>
+                                    <div className="equipment-list">
+                                        {selectedChar.equipment && selectedChar.equipment.length > 0 ? (
+                                            selectedChar.equipment.map((item, i) => (
+                                                <div key={i} className="inventory-item">
+                                                    <span>{item}</span>
+                                                    <button className="delete-btn" onClick={() => removeEquipment(i)}>
+                                                        Rimuovi
+                                                    </button>
+                                                </div>
+                                            ))
+                                        ) : (
+                                            <div style={{textAlign: 'center', color: 'var(--stone-gray)', padding: '2rem'}}>
+                                                Nessun equipaggiamento
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
